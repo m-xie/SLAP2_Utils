@@ -82,7 +82,13 @@ class DataFile():
                 
         """
     
-    def __init__(self, datfile):  
+    def __init__(self, datfile, metaDataCache=None):
+        # metaDataCache: optional dict {metadata file name: MetaData}. A
+        # metadata file found in it is not parsed again (and one parsed here
+        # is put into it), so the files of one acquisition, which share one
+        # metadata file, can share one MetaData object (see MultiDataFiles).
+        # The shared object must be treated as read-only.
+        self._metaDataCache = metaDataCache
 
         self.MAGIC_NUMBER = np.uint32(322379495)
         self.filename = datfile
@@ -119,7 +125,13 @@ class DataFile():
 
         if not os.path.isfile(self.metaDataFileName):
             raise FileNotFoundError(f'Metadata file not found: {self.metaDataFileName}')
-        self.metaData = MetaData(self.metaDataFileName)
+        cache = self._metaDataCache
+        if cache is None:
+            self.metaData = MetaData(self.metaDataFileName)
+        else:
+            if self.metaDataFileName not in cache:
+                cache[self.metaDataFileName] = MetaData(self.metaDataFileName)
+            self.metaData = cache[self.metaDataFileName]
         # Subfunction of loading parse plan
         def load_parse_plan(self, metaData):   
             def filter_z_pixel_replacement_maps(z_maps):
